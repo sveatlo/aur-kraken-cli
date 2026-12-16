@@ -21,6 +21,7 @@ class ProposalTests(unittest.TestCase):
                 '#!/usr/bin/env bash\nset -euo pipefail\n'
                 'case "$1 $2" in\n'
                 '  "pr list") printf "%s\\n" "${PR_STATE:-}" ;;\n'
+                '  "pr view") printf "%s\\n" "${PR_FAILED_CHECKS:-0}" ;;\n'
                 '  "auth setup-git") ;;\n'
                 '  "pr create")\n'
                 '    [[ "$3 $4" == "--base master" ]] || exit 2\n'
@@ -83,6 +84,14 @@ class ProposalTests(unittest.TestCase):
             env["PR_STATE"] = "CLOSED"
             closed = propose()
             self.assertEqual(closed.returncode, 0, closed.stderr)
+            self.assertFalse((root / "created").exists())
+            env["PR_STATE"] = "OPEN"
+            pending = propose()
+            self.assertEqual(pending.returncode, 0, pending.stderr)
+            env["PR_FAILED_CHECKS"] = "2"
+            red = propose()
+            self.assertNotEqual(red.returncode, 0)
+            self.assertIn("failing check", red.stderr)
             self.assertFalse((root / "created").exists())
 
 

@@ -6,6 +6,15 @@ version=$(awk '/^pkgver=/ {sub(/^pkgver=/, ""); print}' packages/kraken-cli/PKGB
 branch="update/kraken-cli-$version"
 state=$(gh pr list --head "$branch" --state all --json state --jq '.[0].state // ""')
 if [[ -n "$state" ]]; then
+  if [[ "$state" == OPEN ]]; then
+    # An unmerged update keeps the AUR packages out of date, so a red PR must turn this job red.
+    failed=$(gh pr view "$branch" --json statusCheckRollup \
+      --jq '[.statusCheckRollup[] | select(.conclusion | IN("FAILURE", "TIMED_OUT", "STARTUP_FAILURE"))] | length')
+    if [[ "$failed" != 0 ]]; then
+      echo "Update PR for $version has $failed failing check(s); fix it, or the AUR stays out of date" >&2
+      exit 1
+    fi
+  fi
   echo "An update PR already exists for $version ($state); leaving it unchanged"
   exit 0
 fi
